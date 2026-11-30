@@ -28,7 +28,10 @@ class Course extends Model
     {
         return $this->belongsTo(Tenant::class);
     }
-
+        public function enrollments()
+{
+    return $this->hasMany(Enrollment::class);
+}
     // Automatically restrict courses to the logged-in user's school
     protected static function booted(): void
     {

@@ -11,25 +11,34 @@ use App\Models\AuditLog;
 
 class OtpService
 {
-    public function generate(User $user): string
-    {
-        // Step 1: Generate a random 6-digit OTP
-        $otp = (string) random_int(100000, 999999);
-
-        // Step 2: Store the hashed OTP in database
-        OtpCode::create([
-            'user_id' => $user->id,
-            'code' => Hash::make($otp),
-            'expires_at' => now()->addMinutes(5),
-            'attempts' => 0,
-        ]);
-
-        // Step 3: Send OTP to user's email
-        Mail::to($user->email)->send(new OtpMail($otp));
-
-        // Step 4: Return OTP
-        return $otp;
+   public function generate(User $user): string
+{
+    // Step 1: Prevent OTP generation during account lockout
+    if (
+        $user->otp_locked_until &&
+        now()->lessThan($user->otp_locked_until)
+    ) {
+        throw new \RuntimeException(
+            'Account locked. Try again after the lockout period.'
+        );
     }
+
+    // Step 2: Generate a random 6-digit OTP
+    $otp = (string) random_int(100000, 999999);
+
+    // Step 3: Store the hashed OTP in database
+    OtpCode::create([
+        'user_id' => $user->id,
+        'code' => Hash::make($otp),
+        'expires_at' => now()->addMinutes(5),
+        'attempts' => 0,
+    ]);
+
+    // Step 4: Send OTP to user's email
+    Mail::to($user->email)->send(new OtpMail($otp));
+
+    return $otp;
+}
 
 
         

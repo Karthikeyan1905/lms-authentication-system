@@ -108,10 +108,40 @@
 
             const data = await response.json();
 
-            if (!response.ok) {
-                message.textContent = data.message || 'Login failed.';
-                return;
-            }
+           if (!response.ok || data.locked_until) {
+
+    if (response.status === 423) {
+
+        const lockedUntil = new Date(data.locked_until);
+
+        const expiryTime = lockedUntil.toLocaleString('en-IN', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+            timeZone: 'Asia/Kolkata'
+        });
+
+        message.innerHTML = `
+            <div class="alert alert-danger">
+                <strong>Account Temporarily Locked!</strong>
+                <p class="mb-1">${data.message}</p>
+                <p class="mb-0">
+                    You can try logging in after:
+                    <strong>${expiryTime}</strong>
+                </p>
+            </div>
+        `;
+
+    } else {
+
+        message.innerHTML = `
+            <div class="alert alert-danger">
+                ${data.message || 'Login failed.'}
+            </div>
+        `;
+    }
+
+    return;
+}
 
            if (data.mfa_required === true) {
             // Save the user ID temporarily for OTP verification.

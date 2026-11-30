@@ -13,6 +13,12 @@ class CheckTenantAccess
         // Step 1: Get the currently authenticated user
         $user = $request->user();
 
+        if (!$user) {
+        return response()->json([
+            'message' => 'Unauthenticated.'
+        ], 401);
+        }
+
         // Step 2: Allow Super Admin to access all tenants
         if ($user->role === 'super_admin') {
             return $next($request);

@@ -155,16 +155,23 @@ class AuthController extends Controller
     );
 
     // Step 10: Generate and send OTP when MFA is required
-    if ($mfaRequired) {
+   if ($mfaRequired) {
 
+    try {
         $otpService->generate($user);
-
+    } catch (\RuntimeException $e) {
         return response()->json([
-            'message' => 'OTP sent to your registered email address.',
-            'mfa_required' => true,
-            'user_id' => $user->id,
-        ], 200);
+            'message' => $e->getMessage(),
+            'locked_until' => $user->otp_locked_until,
+        ], 423);
     }
+
+    return response()->json([
+        'message' => 'OTP sent to your registered email address.',
+        'mfa_required' => true,
+        'user_id' => $user->id,
+    ], 200);
+}
 
     // Step 11: Generate access token when MFA is not required
     $token = $user->createToken('lms-access-token')->plainTextToken;
@@ -210,11 +217,25 @@ class AuthController extends Controller
             );
 
             if (!$verified) {
+
+            $user->refresh();
+
+            if (
+                $user->otp_locked_until &&
+                now()->lessThan($user->otp_locked_until)
+            ) {
                 return response()->json([
-                    'message' => 'Invalid or expired OTP.'
-                ], 422);
+                    'message' => 'Too many incorrect OTP attempts. Account locked for 30 minutes.',
+                    'locked_until' => $user->otp_locked_until,
+                ], 423);
             }
 
+            return response()->json([
+                'message' => 'Invalid or expired OTP.',
+                'failed_attempts' => $user->otp_failed_attempts,
+                'remaining_attempts' => max(0, 3 - $user->otp_failed_attempts),
+            ], 422);
+        }
             // Step 5: Generate access token
             $token = $user->createToken('lms-access-token')->plainTextToken;
 

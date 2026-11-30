@@ -9,6 +9,7 @@
     use App\Http\Controllers\Api\Student\StudentController as StudentProfileController;
     use App\Http\Controllers\Api\SchoolAdmin\CourseController;
     use App\Http\Controllers\Api\Student\CourseController as StudentCourseController;
+    use App\Http\Controllers\Api\SchoolAdmin\EnrollmentController;
 
     Route::get('/test', function () {
         return response()->json([
@@ -68,14 +69,14 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
             ]);
         })->name('password.reset');
 
-    Route::middleware(['auth:sanctum', 'role:super_admin,school_admin'])
-        ->get('/admin-dashboard', function (Request $request) {
-            return response()->json([
-                'message' => 'Welcome to the Admin Dashboard.',
-                'user' => $request->user()->name,
-                'role' => $request->user()->role,
-            ]);
-        });
+   Route::middleware(['auth:sanctum', 'tenant.access', 'role:super_admin,school_admin'])
+    ->get('/admin-dashboard', function (Request $request) {
+        return response()->json([
+            'message' => 'Welcome to the Admin Dashboard.',
+            'user' => $request->user()->name,
+            'role' => $request->user()->role,
+        ]);
+    });
 
     // Super Admin APIs
     Route::middleware(['auth:sanctum', 'role:super_admin'])
@@ -108,6 +109,13 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
             Route::post('/courses', [CourseController::class, 'store']);
             Route::get('/courses', [CourseController::class, 'index']);
             Route::get('/courses/{id}', [CourseController::class, 'show']);
+
+                Route::get('/enrollments', [EnrollmentController::class, 'index']);
+                Route::post('/enrollments', [EnrollmentController::class, 'store']);
+                Route::get('/enrollments/{id}', [EnrollmentController::class, 'show']);
+                Route::put('/enrollments/{id}', [EnrollmentController::class, 'update']);
+                Route::delete('/enrollments/{id}', [EnrollmentController::class, 'destroy']);
+            
         });
 
     // Teacher APIs
@@ -153,3 +161,4 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
 
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+
