@@ -1,4 +1,3 @@
-
     <?php
 
     use Illuminate\Http\Request;
@@ -10,6 +9,9 @@
     use App\Http\Controllers\Api\SchoolAdmin\CourseController;
     use App\Http\Controllers\Api\Student\CourseController as StudentCourseController;
     use App\Http\Controllers\Api\SchoolAdmin\EnrollmentController;
+    use App\Http\Controllers\Api\Student\ActivitySsoController;
+    use App\Http\Controllers\Api\ActivitySsoRedemptionController;
+    use App\Http\Controllers\Api\ActivitySsoSessionController;
 
     Route::get('/test', function () {
         return response()->json([
@@ -138,7 +140,27 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
 
             Route::get('/courses', [StudentCourseController::class, 'index']);
             Route::get('/courses/{id}', [StudentCourseController::class, 'show']);
+                 // Futura-Edtech SSO ticket
+            Route::post('/activity-ticket', [ActivitySsoController::class, 'createTicket']);
         });
+
+                // Futura-Edtech SSO ticket redemption
+        Route::post('/activity-sso/redeem', [
+            ActivitySsoRedemptionController::class,
+            'redeem',
+        ])->middleware('throttle:10,1');
+
+        // Futura-Edtech activity session validation
+        Route::post('/activity-sso/validate', [
+            ActivitySsoSessionController::class,
+            'validateSession',
+        ])->middleware('throttle:60,1');
+
+        // Revoke Futura-Edtech activity session
+        Route::post('/activity-sso/revoke', [
+            ActivitySsoSessionController::class,
+            'revokeSession',
+        ])->middleware('throttle:10,1');
 
     // Parent APIs
     Route::middleware(['auth:sanctum', 'tenant.access', 'role:parent'])

@@ -31,4 +31,7 @@ return [
         ],
     ],
 
+    'activity_sso' => [
+    'secret' => env('ACTIVITY_SSO_SECRET'),
+],
 ];

@@ -85,6 +85,21 @@
         </div>
     </div>
 
+        <!-- Learning Activities -->
+    <div class="card shadow-sm mt-4">
+        <div class="card-body">
+            <h5>Learning Activities</h5>
+
+            <p class="text-muted">
+                Access interactive learning activities.
+            </p>
+
+            <button class="btn btn-primary" id="openActivitiesBtn">
+                Open Learning Activities
+            </button>
+        </div>
+    </div>
+    
 </div>
 @endsection
 
