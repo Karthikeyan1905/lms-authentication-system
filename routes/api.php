@@ -12,6 +12,7 @@
     use App\Http\Controllers\Api\Student\ActivitySsoController;
     use App\Http\Controllers\Api\ActivitySsoRedemptionController;
     use App\Http\Controllers\Api\ActivitySsoSessionController;
+    use App\Http\Controllers\Api\ActivityLaunchController;
 
     Route::get('/test', function () {
         return response()->json([
@@ -155,6 +156,12 @@ Route::get('/email/verify/{id}/{hash}', function (Request $request, $id, $hash) 
             ActivitySsoSessionController::class,
             'validateSession',
         ])->middleware('throttle:60,1');
+
+        // Create a one-time activity launch authorization
+        Route::post('/activity-sso/launch', [
+            ActivityLaunchController::class,
+            'create',
+        ])->middleware('throttle:10,1');
 
         // Revoke Futura-Edtech activity session
         Route::post('/activity-sso/revoke', [

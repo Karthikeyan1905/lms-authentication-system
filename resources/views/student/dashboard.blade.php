@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Student Dashboard')
@@ -72,7 +71,7 @@
                 <table class="table table-bordered">
                     <thead>
                         <tr>
-                           <th>Course Name</th>
+                            <th>Course Name</th>
                             <th>Description</th>
                             <th>Status</th>
                             <th>Action</th>
@@ -85,7 +84,7 @@
         </div>
     </div>
 
-        <!-- Learning Activities -->
+    <!-- Learning Activities -->
     <div class="card shadow-sm mt-4">
         <div class="card-body">
             <h5>Learning Activities</h5>
@@ -94,15 +93,18 @@
                 Access interactive learning activities.
             </p>
 
-            <button class="btn btn-primary" id="openActivitiesBtn">
+            <button
+                class="btn btn-primary"
+                id="openActivitiesBtn"
+                disabled
+            >
                 Open Learning Activities
             </button>
         </div>
     </div>
-    
+
 </div>
 @endsection
-
 
 
 @section('scripts')
@@ -119,6 +121,13 @@ document.addEventListener('DOMContentLoaded', async function () {
         window.location.href = '/login';
         return;
     }
+
+    // Local Vercel application URL.
+    // Replace this with the production HTTPS URL when deploying.
+    const ACTIVITY_APP_URL = 'http://localhost:3000';
+
+    const openActivitiesBtn =
+        document.getElementById('openActivitiesBtn');
 
     // =================================
     // 2. LOGOUT FUNCTIONALITY
@@ -151,7 +160,24 @@ document.addEventListener('DOMContentLoaded', async function () {
         const data = await response.json();
 
         if (!response.ok) {
+
+            if (response.status === 401) {
+                sessionStorage.removeItem('lms_token');
+                sessionStorage.removeItem('lms_user');
+                sessionStorage.removeItem('lms_user_id');
+
+                window.location.href = '/login';
+                return;
+            }
+
             alert(data.message || 'Unable to load dashboard.');
+            return;
+        }
+
+        // Verify student role.
+        // The Laravel API remains the actual security authority.
+        if (!data.student || data.student.role !== 'student') {
+            alert('Only authorized students can access this dashboard.');
             return;
         }
 
@@ -177,7 +203,127 @@ document.addEventListener('DOMContentLoaded', async function () {
 
 
         // =================================
-        // 4. STUDENT COURSES API
+        // 4. OPEN LEARNING ACTIVITIES
+        // =================================
+
+        openActivitiesBtn.disabled = false;
+
+        let isLaunchingActivity = false;
+
+        openActivitiesBtn.addEventListener('click', async function () {
+
+            if (isLaunchingActivity) {
+                return;
+            }
+
+            isLaunchingActivity = true;
+            openActivitiesBtn.disabled = true;
+            openActivitiesBtn.textContent = 'Opening Activities...';
+
+            try {
+
+                // ---------------------------------
+                // STEP 1: REQUEST TICKET FROM LARAVEL
+                // ---------------------------------
+
+                const ticketResponse = await fetch(
+                    '/api/student/activity-ticket',
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Authorization': 'Bearer ' + token
+                        }
+                    }
+                );
+
+                const ticketData = await ticketResponse.json();
+
+                if (!ticketResponse.ok || !ticketData.ticket) {
+
+                    if (ticketResponse.status === 401) {
+
+                        sessionStorage.removeItem('lms_token');
+                        sessionStorage.removeItem('lms_user');
+                        sessionStorage.removeItem('lms_user_id');
+
+                        window.location.href = '/login';
+                        return;
+                    }
+
+                    throw new Error(
+                        ticketData.message ||
+                        'Unable to generate activity access ticket.'
+                    );
+                }
+
+                // ---------------------------------
+                // STEP 2: SEND TICKET TO VERCEL
+                // ---------------------------------
+
+                const redemptionResponse = await fetch(
+                    ACTIVITY_APP_URL + '/api/sso/redeem',
+                    {
+                        method: 'POST',
+
+                        // Required for the browser to accept
+                        // the HttpOnly activity session cookie.
+                        credentials: 'include',
+
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+
+                        body: JSON.stringify({
+                            ticket: ticketData.ticket
+                        })
+                    }
+                );
+
+                const redemptionData =
+                    await redemptionResponse.json();
+
+                if (
+                    !redemptionResponse.ok ||
+                    !redemptionData.success
+                ) {
+                    throw new Error(
+                        redemptionData.message ||
+                        'Activity authentication failed.'
+                    );
+                }
+
+                // ---------------------------------
+                // STEP 3: OPEN ACTIVITY APPLICATION
+                // ---------------------------------
+
+                window.location.assign(ACTIVITY_APP_URL + '/');
+
+            } catch (error) {
+
+                console.error('Activity SSO error:', error);
+
+                alert(
+                    error.message ||
+                    'Unable to open learning activities.'
+                );
+
+            } finally {
+
+                isLaunchingActivity = false;
+
+                openActivitiesBtn.disabled = false;
+                openActivitiesBtn.textContent =
+                    'Open Learning Activities';
+
+            }
+
+        });
+
+
+        // =================================
+        // 5. STUDENT COURSES API
         // =================================
 
         const coursesResponse = await fetch('/api/student/courses', {
@@ -194,8 +340,10 @@ document.addEventListener('DOMContentLoaded', async function () {
         const coursesMessage = document.getElementById('coursesMessage');
 
         if (!coursesResponse.ok) {
+
             coursesMessage.textContent =
                 coursesData.message || 'Unable to load courses.';
+
             return;
         }
 
@@ -232,7 +380,8 @@ document.addEventListener('DOMContentLoaded', async function () {
                 viewButton.className = 'btn btn-primary btn-sm';
 
                 viewButton.addEventListener('click', function () {
-                    window.location.href = '/student-courses/' + course.id;
+                    window.location.href =
+                        '/student-courses/' + course.id;
                 });
 
                 actionCell.appendChild(viewButton);
